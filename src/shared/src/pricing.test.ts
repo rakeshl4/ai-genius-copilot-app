@@ -9,6 +9,7 @@ const item = (id: number, priceCents: number): MenuItem => ({
   description: '',
   priceCents,
   available: true,
+  takesMilk: false,
 });
 const menu = [item(1, 520), item(2, 650)];
 

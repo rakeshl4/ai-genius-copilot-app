@@ -1,4 +1,4 @@
-import type { MenuItem } from './types.ts';
+import { DEFAULT_MILK, type MenuItem, type Milk } from './types.ts';
 
 export const MAX_LINE_QUANTITY = 20;
 
@@ -8,6 +8,7 @@ export interface CartLine {
   /** Integer cents in AUD. Display only; the server recomputes prices. */
   unitPriceCents: number;
   quantity: number;
+  milk?: Milk;
 }
 
 export type Cart = readonly CartLine[];
@@ -15,12 +16,17 @@ export type Cart = readonly CartLine[];
 const clamp = (quantity: number) => Math.min(MAX_LINE_QUANTITY, Math.max(0, Math.trunc(quantity) || 0));
 
 /** Adds one of an item, or increases its quantity (up to the per-line maximum). */
-export function addItem(cart: Cart, item: Pick<MenuItem, 'id' | 'name' | 'priceCents'>): Cart {
+export function addItem(cart: Cart, item: Pick<MenuItem, 'id' | 'name' | 'priceCents' | 'takesMilk'>): Cart {
   const existing = cart.find((line) => line.itemId === item.id);
   if (existing) {
     return setQty(cart, item.id, existing.quantity + 1);
   }
-  return [...cart, { itemId: item.id, name: item.name, unitPriceCents: item.priceCents, quantity: 1 }];
+  return [...cart, { itemId: item.id, name: item.name, unitPriceCents: item.priceCents, quantity: 1,
+    ...(item.takesMilk ? { milk: DEFAULT_MILK } : {}) }];
+}
+
+export function setMilk(cart: Cart, itemId: number, milk: Milk): Cart {
+  return cart.map((line) => (line.itemId === itemId && line.milk !== undefined ? { ...line, milk } : line));
 }
 
 /** Sets a line's quantity. Zero or less removes the line; unknown items are ignored. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Cart, CreateOrderResponse } from '@zava-brew/shared';
+import { MILK_LABELS, type Cart, type CreateOrderResponse } from '@zava-brew/shared';
 import { CupMark } from '../../components/brand/CupMark';
 import { Button } from '../../components/ui/Button';
 import { Price } from '../../components/ui/Price';
@@ -30,6 +30,7 @@ export function OrderConfirmation({ order, lines, onReset }: OrderConfirmationPr
           {lines.map((line) => (
             <li key={line.itemId}>
               <span className="confirmation__qty">{line.quantity} ×</span> {line.name}
+              {line.milk !== undefined && <> — {MILK_LABELS[line.milk]}</>}
             </li>
           ))}
         </ul>

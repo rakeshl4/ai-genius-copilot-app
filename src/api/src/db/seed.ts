@@ -29,12 +29,14 @@ const MENU: SeedItem[] = [
   [22, 'Iced Chocolate', 'cold', 'Chocolate and cold milk with vanilla ice cream and whipped cream.', 720],
 ];
 
+const WITHOUT_MILK = new Set([4, 7, 10, 11, 12, 18, 19]);
+
 /** Inserts the menu. Safe to run more than once: existing items are left untouched. */
 export function seedMenu(db: DatabaseSync): void {
   const insert = db.prepare(
-    'INSERT OR IGNORE INTO menu_items (id, name, category, description, price_cents, available) VALUES (?, ?, ?, ?, ?, 1)',
+    'INSERT OR IGNORE INTO menu_items (id, name, category, description, price_cents, available, takes_milk) VALUES (?, ?, ?, ?, ?, 1, ?)',
   );
   for (const [id, name, category, description, priceCents] of MENU) {
-    insert.run(id, name, category, description, priceCents);
+    insert.run(id, name, category, description, priceCents, WITHOUT_MILK.has(id) ? 0 : 1);
   }
 }
