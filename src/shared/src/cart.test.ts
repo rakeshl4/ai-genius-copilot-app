@@ -1,12 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { addItem, cartCount, cartTotalCents, MAX_LINE_QUANTITY, removeItem, setQty, type Cart } from './cart.ts';
+import { addItem, cartCount, cartTotalCents, MAX_LINE_QUANTITY, removeItem, setMilk, setQty, type Cart } from './cart.ts';
+import { MILK_OPTIONS } from './types.ts';
 
-const flatWhite = { id: 1, name: 'Flat white', priceCents: 550 };
-const chai = { id: 2, name: 'Chai latte', priceCents: 600 };
+const flatWhite = { id: 1, name: 'Flat white', priceCents: 550, takesMilk: true };
+const chai = { id: 2, name: 'Chai latte', priceCents: 600, takesMilk: true };
 
 describe('addItem', () => {
   it('adds a new line with quantity 1', () => {
-    expect(addItem([], flatWhite)).toEqual([{ itemId: 1, name: 'Flat white', unitPriceCents: 550, quantity: 1 }]);
+    expect(addItem([], flatWhite)).toEqual([
+      { itemId: 1, name: 'Flat white', unitPriceCents: 550, quantity: 1, milk: 'full-cream' },
+    ]);
+  });
+
+  describe('milk selection', () => {
+    it.each(MILK_OPTIONS)('keeps $value free and preserves it for the whole line', ({ value }) => {
+      const original = addItem([], flatWhite);
+      const selected = setMilk(original, flatWhite.id, value);
+      const cart = setQty(addItem(selected, flatWhite), flatWhite.id, 3);
+
+      expect(original[0]?.milk).toBe('full-cream');
+      expect(cart).toHaveLength(1);
+      expect(cart[0]).toMatchObject({ quantity: 3, milk: value });
+      expect(cartTotalCents(selected)).toBe(cartTotalCents(original));
+      expect(cartTotalCents(cart)).toBe(3 * flatWhite.priceCents);
+    });
+
+    it('does not give milk to an ineligible drink or an unknown item', () => {
+      const cart = addItem([], { ...flatWhite, takesMilk: false });
+      expect(cart[0]?.milk).toBeNull();
+      expect(setMilk(cart, flatWhite.id, 'oat')).toEqual(cart);
+      expect(setMilk(cart, 99, 'oat')).toEqual(cart);
+    });
+
+    it('defaults again after removing and re-adding a drink', () => {
+      const cart = setMilk(addItem([], flatWhite), flatWhite.id, 'oat');
+      expect(addItem(removeItem(cart, flatWhite.id), flatWhite)[0]?.milk).toBe('full-cream');
+    });
   });
 
   it('increments an existing line instead of duplicating it', () => {

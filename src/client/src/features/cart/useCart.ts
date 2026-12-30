@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { addItem, cartCount, cartTotalCents, formatCents, setQty, type Cart, type MenuItem } from '@zava-brew/shared';
+import { addItem, cartCount, cartTotalCents, formatCents, setMilk, setQty, type Cart, type MenuItem, type Milk } from '@zava-brew/shared';
 
-type Addable = Pick<MenuItem, 'id' | 'name' | 'priceCents'>;
+type Addable = Pick<MenuItem, 'id' | 'name' | 'priceCents' | 'takesMilk'>;
 
 export interface CartState {
   cart: Cart;
@@ -9,6 +9,7 @@ export interface CartState {
   announcement: string;
   add: (item: Addable) => void;
   changeQty: (itemId: number, quantity: number) => void;
+  changeMilk: (itemId: number, milk: Milk) => void;
   clear: () => void;
 }
 
@@ -40,5 +41,9 @@ export function useCart(): CartState {
 
   const clear = useCallback(() => setState({ cart: [], announcement: '' }), []);
 
-  return { cart: state.cart, announcement: state.announcement, add, changeQty, clear };
+  const changeMilk = useCallback((itemId: number, milk: Milk) => {
+    setState((state) => ({ ...state, cart: setMilk(state.cart, itemId, milk) }));
+  }, []);
+
+  return { cart: state.cart, announcement: state.announcement, add, changeQty, changeMilk, clear };
 }

@@ -5,9 +5,9 @@ import { ADDED_FEEDBACK_MS, MenuGrid } from './MenuGrid';
 
 const menu: MenuResponse = {
   coffee: [
-    { id: 1, name: 'Flat white', category: 'coffee', description: 'Silky milk', priceCents: 450, available: true },
+    { id: 1, name: 'Flat white', category: 'coffee', description: 'Silky milk', priceCents: 450, available: true, takesMilk: true },
   ],
-  tea: [{ id: 2, name: 'Chai', category: 'tea', description: 'Spiced', priceCents: 480, available: true }],
+  tea: [{ id: 2, name: 'Chai', category: 'tea', description: 'Spiced', priceCents: 480, available: true, takesMilk: true }],
 };
 
 function mockFetch(...responses: Array<Response | Promise<Response>>) {

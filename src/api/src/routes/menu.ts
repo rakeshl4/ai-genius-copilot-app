@@ -10,6 +10,7 @@ interface MenuRow {
   description: string;
   price_cents: number;
   available: number;
+  takes_milk: number;
 }
 
 const toMenuItem = (row: MenuRow): MenuItem => ({
@@ -19,6 +20,7 @@ const toMenuItem = (row: MenuRow): MenuItem => ({
   description: row.description,
   priceCents: row.price_cents,
   available: row.available === 1,
+  takesMilk: row.takes_milk === 1,
 });
 
 /** Available menu items, in display order. */

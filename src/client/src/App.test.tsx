@@ -8,7 +8,7 @@ afterEach(() => {
 
 describe('App routing', () => {
   it('renders the kiosk shell at /', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ coffee: [{ id: 1, name: 'Flat white', category: 'coffee', description: 'Silky', priceCents: 450, available: true }] }))));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ coffee: [{ id: 1, name: 'Flat white', category: 'coffee', description: 'Silky', priceCents: 450, available: true, takesMilk: true }] }))));
     window.history.pushState({}, '', '/');
     render(<App />);
 
