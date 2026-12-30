@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cartTotalCents, type CreateOrderResponse } from '@zava-brew/shared';
+import { cartTotalCents, MILK_LABELS, MILK_OPTIONS, type CreateOrderResponse } from '@zava-brew/shared';
 import { CupMark } from '../../components/brand/CupMark';
 import { CartIcon, CloseIcon } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
@@ -111,7 +111,7 @@ interface CartPanelProps extends CartRailProps {
 }
 
 function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose }: CartPanelProps) {
-  const { cart, changeQty } = cartState;
+  const { cart, changeQty, changeMilk, confirmCart } = cartState;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const empty = cart.length === 0;
@@ -121,7 +121,11 @@ function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose }: Ca
     setPending(true);
     setError(null);
     try {
-      const order = await placeOrder({ lines: cart.map(({ itemId, quantity }) => ({ itemId, quantity })) });
+      const submittedCart = cart;
+      const order = await placeOrder({ lines: submittedCart.map(({ itemId, quantity, milk }) => ({
+        itemId, quantity, ...(milk !== undefined ? { milk } : {}),
+      })) });
+      confirmCart(submittedCart);
       onPlaced(order);
     } catch (err) {
       // placeOrder always throws an Error with customer-facing wording.
@@ -158,6 +162,24 @@ function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose }: Ca
                 <Price cents={line.unitPriceCents * line.quantity} className="cart-line__price" />
               </div>
               <QuantityStepper itemName={line.name} value={line.quantity} onChange={(q) => changeQty(line.itemId, q)} />
+              {line.milk !== undefined && (
+                <div className="cart-line__milk">
+                  <label htmlFor={`milk-${line.itemId}`} className="cart-line__milk-label">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M7 3h7l3 4v14H5V7l2-4ZM5 7h12M7 3l2 4" />
+                      <path d="M9 12h4" />
+                    </svg>
+                    Milk for {line.name}
+                  </label>
+                  <select id={`milk-${line.itemId}`} value={line.milk} onChange={(event) => {
+                    const milk = MILK_OPTIONS.find((option) => option === event.target.value);
+                    if (milk) changeMilk(line.itemId, milk);
+                  }}>
+                    {MILK_OPTIONS.map((milk) => <option key={milk} value={milk}>{MILK_LABELS[milk]}</option>)}
+                  </select>
+                </div>
+              )}
             </li>
           ))}
         </ul>

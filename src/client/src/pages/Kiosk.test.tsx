@@ -4,8 +4,8 @@ import { Kiosk } from './Kiosk';
 
 const menu = {
   coffee: [
-    { id: 1, name: 'Flat white', category: 'coffee', description: '', priceCents: 550, available: true },
-    { id: 2, name: 'Long black', category: 'coffee', description: '', priceCents: 450, available: true },
+    { id: 1, name: 'Flat white', category: 'coffee', description: '', priceCents: 550, available: true, takesMilk: true },
+    { id: 2, name: 'Long black', category: 'coffee', description: '', priceCents: 450, available: true, takesMilk: false },
   ],
 };
 
@@ -31,6 +31,10 @@ describe('Kiosk cart and ordering', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add Flat white' }));
     await user.click(screen.getByRole('button', { name: 'Add Long black' }));
+    const milk = within(cart).getByRole('combobox', { name: 'Milk for Flat white' });
+    expect(milk).toHaveValue('full-cream');
+    expect(within(cart).queryByRole('combobox', { name: 'Milk for Long black' })).not.toBeInTheDocument();
+    await user.selectOptions(milk, 'oat');
     await user.click(within(cart).getByRole('button', { name: 'Add one Flat white' }));
 
     expect(within(cart).getByText(/Flat white.*\b2\b.*3 items.*\$15\.50/)).toBeInTheDocument();
@@ -40,10 +44,11 @@ describe('Kiosk cart and ordering', () => {
 
     expect(await screen.findByRole('heading', { name: /\b42\b/ })).toBeInTheDocument();
     expect(screen.getByText('$15.50')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Your order' })).toHaveTextContent('Oat');
     const [, init] = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toEqual({
       lines: [
-        { itemId: 1, quantity: 2 },
+        { itemId: 1, quantity: 2, milk: 'oat' },
         { itemId: 2, quantity: 1 },
       ],
     });
@@ -53,6 +58,26 @@ describe('Kiosk cart and ordering', () => {
     expect(within(fresh).queryByRole('list', { name: 'Items in your order' })).not.toBeInTheDocument();
     expect(within(fresh).getByText('$0.00')).toBeInTheDocument();
     expect(within(fresh).getByRole('button', { name: 'Place order' })).toBeDisabled();
+  });
+
+  it('confirms the submitted snapshot when the cart changes while the request is pending', async () => {
+    const user = userEvent.setup();
+    let resolveOrder!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      url === '/api/menu' ? Promise.resolve(new Response(JSON.stringify(menu))) :
+        new Promise<Response>((resolve) => { resolveOrder = resolve; }),
+    ));
+    render(<Kiosk />);
+    await user.click(await screen.findByRole('button', { name: 'Add Flat white' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Milk for Flat white' }), 'soy');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Milk for Flat white' }), 'almond');
+    await user.click(screen.getByRole('button', { name: 'Add one Flat white' }));
+    resolveOrder(new Response(JSON.stringify({ id: 1, number: 1, totalCents: 550 }), { status: 201 }));
+    const confirmation = await screen.findByRole('list', { name: 'Your order' });
+    expect(confirmation).toHaveTextContent(/1\s*×\s*Flat white/);
+    expect(confirmation).toHaveTextContent('Soy');
+    expect(confirmation).not.toHaveTextContent('Almond');
   });
 
   it('removes a line when its quantity reaches zero', async () => {
@@ -117,6 +142,9 @@ describe('Kiosk cart on narrow screens', () => {
     const sheet = screen.getByRole('dialog', { name: 'Your order' });
     expect(within(sheet).getByRole('button', { name: 'Place order' })).toBeEnabled();
     expect(within(sheet).getByText('Flat white')).toBeInTheDocument();
+    const milk = within(sheet).getByRole('combobox', { name: 'Milk for Flat white' });
+    await user.selectOptions(milk, 'soy');
+    expect(milk).toHaveValue('soy');
 
     await user.click(within(sheet).getByRole('button', { name: 'Back to menu' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -7,7 +7,8 @@
 }
 
 .cart-line {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: var(--zb-space-3);
@@ -46,6 +47,40 @@
 .cart-line__price {
   color: var(--zb-ink-muted);
   font-size: var(--zb-text-md);
+}
+
+.cart-line__milk {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: var(--zb-space-1);
+}
+
+.cart-line__milk-label {
+  display: flex;
+  align-items: center;
+  gap: var(--zb-space-2);
+  font-size: var(--zb-text-sm);
+}
+
+.cart-line__milk-label svg {
+  flex: none;
+}
+
+.cart-line__milk select {
+  min-width: var(--zb-target-min);
+  min-height: var(--zb-target-touch);
+  max-width: 100%;
+  padding: var(--zb-space-2);
+  border: 1px solid var(--zb-ink-muted);
+  background: var(--zb-surface);
+  color: var(--zb-ink);
+  font: inherit;
+}
+
+.cart-line__milk select:focus-visible {
+  outline: 2px solid var(--zb-focus);
+  outline-offset: 2px;
 }
 
 .cart-error {

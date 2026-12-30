@@ -1,12 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { addItem, cartCount, cartTotalCents, MAX_LINE_QUANTITY, removeItem, setQty, type Cart } from './cart.ts';
+import { addItem, cartCount, cartTotalCents, MAX_LINE_QUANTITY, removeItem, setMilk, setQty, type Cart } from './cart.ts';
 
-const flatWhite = { id: 1, name: 'Flat white', priceCents: 550 };
-const chai = { id: 2, name: 'Chai latte', priceCents: 600 };
+const flatWhite = { id: 1, name: 'Flat white', priceCents: 550, takesMilk: true };
+const chai = { id: 2, name: 'Chai latte', priceCents: 600, takesMilk: false };
 
 describe('addItem', () => {
   it('adds a new line with quantity 1', () => {
-    expect(addItem([], flatWhite)).toEqual([{ itemId: 1, name: 'Flat white', unitPriceCents: 550, quantity: 1 }]);
+    expect(addItem([], flatWhite)).toEqual([{ itemId: 1, name: 'Flat white', unitPriceCents: 550, quantity: 1, milk: 'full-cream' }]);
+  });
+
+  describe('milk choice', () => {
+    it('preserves the choice when quantity increases and leaves totals unchanged', () => {
+      const original = addItem([], flatWhite);
+      const changed = setMilk(original, flatWhite.id, 'oat');
+      const increased = addItem(changed, flatWhite);
+      expect(increased[0]).toMatchObject({ quantity: 2, milk: 'oat' });
+      expect(setQty(increased, flatWhite.id, 3)[0]?.milk).toBe('oat');
+      expect(cartTotalCents(changed)).toBe(cartTotalCents(original));
+      expect(original[0]?.milk).toBe('full-cream');
+    });
+
+    it('does not add milk to a non-milk line', () => {
+      const cart = addItem([], chai);
+      expect(setMilk(cart, chai.id, 'soy')).toEqual(cart);
+      expect(cart[0]).not.toHaveProperty('milk');
+    });
   });
 
   it('increments an existing line instead of duplicating it', () => {

@@ -33,6 +33,15 @@ test('places an order and starts a new one (desktop)', async ({ page }) => {
   await cart.getByRole('button', { name: `Remove one ${second}` }).click();
   await expect(lines).toHaveCount(1);
   await expect(cart.getByRole('group', { name: `${first} quantity` })).toContainText('2');
+  const milk = cart.getByRole('combobox', { name: `Milk for ${first}` });
+  await expect(milk).toHaveValue('full-cream');
+  const box = await milk.boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  await milk.focus();
+  await milk.press('End');
+  await expect(milk).toHaveValue('almond');
+  await milk.selectOption('oat');
 
   const total = await cart.locator('.kiosk__total dd').innerText();
   await cart.getByRole('button', { name: 'Place order' }).click();
@@ -40,6 +49,7 @@ test('places an order and starts a new one (desktop)', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: /#\d+/ })).toBeFocused();
   await expect(page.getByText(total)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Your order' })).toContainText(`2 × ${first}`);
+  await expect(page.getByRole('list', { name: 'Your order' })).toContainText('Oat');
 
   await page.getByRole('button', { name: /new order/i }).click();
   await expect(page.getByRole('list', { name: 'Items in your order' })).toHaveCount(0);
@@ -57,9 +67,15 @@ test('places an order from the bottom sheet (mobile)', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Your order' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('listitem')).toContainText(first);
+  const milk = sheet.getByRole('combobox', { name: `Milk for ${first}` });
+  const box = await milk.boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  await milk.selectOption('soy');
 
   await sheet.getByRole('button', { name: 'Place order' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /#\d+/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Your order' })).toContainText('Soy');
 });
 
 test('shows a retry when the menu fails to load', async ({ page }) => {
