@@ -36,4 +36,13 @@ describe('App routing', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /barista board/i })).toBeInTheDocument();
   });
+
+  it('shows a not found screen with a link back to the kiosk for unknown addresses', () => {
+    window.history.pushState({}, '', '/bord');
+    render(<App />);
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('complementary', { name: 'Your order' })).not.toBeInTheDocument();
+  });
 });
