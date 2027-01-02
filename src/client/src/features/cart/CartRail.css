@@ -7,7 +7,8 @@
 }
 
 .cart-line {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: var(--zb-space-3);
@@ -24,6 +25,39 @@
       translate: 0 8px;
     }
   }
+}
+
+.cart-line__milk {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--zb-space-2);
+  min-width: 0;
+}
+
+.cart-line__milk label {
+  color: var(--zb-ink-muted);
+  font-size: var(--zb-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.cart-line__milk select {
+  width: 100%;
+  min-inline-size: var(--zb-target-min);
+  min-block-size: var(--zb-target-touch);
+  padding: var(--zb-space-2) var(--zb-space-3);
+  border: 1px solid var(--zb-ink-muted);
+  background: var(--zb-surface);
+  color: var(--zb-ink);
+  font: inherit;
+}
+
+.cart-line__milk select:focus-visible {
+  outline: 3px solid var(--zb-focus);
+  outline-offset: 3px;
+}
+
+.cart-line__milk select:disabled {
+  color: var(--zb-ink-muted);
 }
 
 /* The total row draws its own divider, so the last line doesn't need one. */

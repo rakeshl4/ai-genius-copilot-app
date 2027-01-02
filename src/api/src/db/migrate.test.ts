@@ -26,8 +26,19 @@ const tableNames = () =>
 
 describe('migrate', () => {
   it('applies the bundled migrations once', () => {
-    expect(migrate(db)).toContain('001_init.sql');
+    expect(migrate(db)).toEqual(['001_init.sql', '002_menu_orders.sql', '003_milk.sql']);
     expect(migrate(db)).toEqual([]);
+  });
+
+  it('constrains eligibility and milk while allowing milk-free lines', () => {
+    migrate(db);
+    db.exec("INSERT INTO menu_items (id, name, category, price_cents, takes_milk) VALUES (1, 'Test drink', 'coffee', 100, 1)");
+    expect(() => db.exec('UPDATE menu_items SET takes_milk = 2')).toThrow();
+    db.exec("INSERT INTO orders (id, number, total_cents, created_at) VALUES (1, 1, 100, '2026-01-01T00:00:00Z')");
+    const insert = db.prepare('INSERT INTO order_lines (order_id, item_id, qty, unit_price_cents, milk) VALUES (1, 1, 1, 100, ?)');
+    expect(() => insert.run('unknown')).toThrow();
+    insert.run(null);
+    expect(db.prepare('SELECT milk FROM order_lines').get()).toEqual({ milk: null });
   });
 
   it('applies pending files in filename order and ignores non-migration files', () => {

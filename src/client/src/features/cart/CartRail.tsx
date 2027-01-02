@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { cartTotalCents, type CreateOrderResponse } from '@zava-brew/shared';
+import { useEffect, useId, useRef, useState } from 'react';
+import { cartTotalCents, isMilk, MILK_OPTIONS, type CreateOrderResponse } from '@zava-brew/shared';
 import { CupMark } from '../../components/brand/CupMark';
 import { CartIcon, CloseIcon } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
@@ -31,6 +31,7 @@ export function CartRail({ cartState, onPlaced }: CartRailProps) {
   const compact = useMediaQuery(COMPACT_CART_QUERY);
   const sheet = useRef<HTMLDialogElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [pending, setPending] = useState(false);
   const { cart, announcement } = cartState;
 
   useEffect(() => {
@@ -92,12 +93,14 @@ export function CartRail({ cartState, onPlaced }: CartRailProps) {
               headingLevel={1}
               headingId="cart-sheet-heading"
               onClose={() => sheet.current?.close()}
+              pending={pending}
+              setPending={setPending}
             />
           </dialog>
         </>
       ) : (
         <div className="kiosk__cart-inner">
-          <CartPanel cartState={cartState} onPlaced={onPlaced} headingLevel={2} />
+          <CartPanel cartState={cartState} onPlaced={onPlaced} headingLevel={2} pending={pending} setPending={setPending} />
         </div>
       )}
     </aside>
@@ -108,11 +111,13 @@ interface CartPanelProps extends CartRailProps {
   headingLevel: 1 | 2;
   headingId?: string;
   onClose?: () => void;
+  pending: boolean;
+  setPending: (pending: boolean) => void;
 }
 
-function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose }: CartPanelProps) {
-  const { cart, changeQty } = cartState;
-  const [pending, setPending] = useState(false);
+function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose, pending, setPending }: CartPanelProps) {
+  const { cart, changeQty, changeMilk } = cartState;
+  const milkId = useId();
   const [error, setError] = useState<string | null>(null);
   const empty = cart.length === 0;
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
@@ -121,7 +126,13 @@ function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose }: Ca
     setPending(true);
     setError(null);
     try {
-      const order = await placeOrder({ lines: cart.map(({ itemId, quantity }) => ({ itemId, quantity })) });
+      const order = await placeOrder({
+        lines: cart.map(({ itemId, quantity, milk }) => ({
+          itemId,
+          quantity,
+          ...(milk === null ? {} : { milk }),
+        })),
+      });
       onPlaced(order);
     } catch (err) {
       // placeOrder always throws an Error with customer-facing wording.
@@ -157,7 +168,34 @@ function CartPanel({ cartState, onPlaced, headingLevel, headingId, onClose }: Ca
                 <span className="cart-line__name">{line.name}</span>
                 <Price cents={line.unitPriceCents * line.quantity} className="cart-line__price" />
               </div>
-              <QuantityStepper itemName={line.name} value={line.quantity} onChange={(q) => changeQty(line.itemId, q)} />
+              <QuantityStepper
+                itemName={line.name}
+                value={line.quantity}
+                min={pending ? line.quantity : undefined}
+                max={pending ? line.quantity : undefined}
+                onChange={(q) => changeQty(line.itemId, q)}
+              />
+              {line.milk !== null && (
+                <div className="cart-line__milk">
+                  <label htmlFor={`${milkId}-${line.itemId}`}>Milk for {line.name}</label>
+                  <select
+                    id={`${milkId}-${line.itemId}`}
+                    name={`milk-${line.itemId}`}
+                    value={line.milk}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const milk = event.currentTarget.value;
+                      if (isMilk(milk)) changeMilk(line.itemId, milk);
+                    }}
+                  >
+                    {MILK_OPTIONS.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
-import { priceOrder } from '@zava-brew/shared';
+import { isMilk, priceOrder } from '@zava-brew/shared';
 import type { ApiErrorBody, CreateOrderResponse, NewOrder } from '@zava-brew/shared';
 import { listAvailableMenu } from './menu.ts';
 
@@ -12,7 +12,7 @@ const invalid = (message: string): { status: 400; body: ApiErrorBody } => ({
   body: { error: { code: 'INVALID_ORDER', message } },
 });
 
-/** Validates the request body. Only `itemId` and `quantity` are read; anything else (such as a price) is ignored. */
+/** Validates order fields; untrusted prices and other fields are ignored. */
 function parseNewOrder(body: unknown): NewOrder | ReturnType<typeof invalid> {
   const rawLines = (body as { lines?: unknown } | null)?.lines;
   if (!Array.isArray(rawLines) || rawLines.length === 0) {
@@ -23,14 +23,21 @@ function parseNewOrder(body: unknown): NewOrder | ReturnType<typeof invalid> {
   }
   const lines: NewOrder['lines'] = [];
   for (const raw of rawLines) {
-    const { itemId, quantity } = (raw ?? {}) as { itemId?: unknown; quantity?: unknown };
+    const { itemId, quantity, milk } = (raw ?? {}) as { itemId?: unknown; quantity?: unknown; milk?: unknown };
     if (!Number.isInteger(itemId)) {
       return invalid('Each line needs an integer itemId.');
     }
     if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > MAX_QUANTITY) {
       return invalid(`Each quantity must be a whole number from 1 to ${MAX_QUANTITY}.`);
     }
-    lines.push({ itemId: itemId as number, quantity: quantity as number });
+    if (milk !== undefined && !isMilk(milk)) {
+      return invalid('Milk must be full cream, skim, oat, soy or almond.');
+    }
+    lines.push({
+      itemId: itemId as number,
+      quantity: quantity as number,
+      ...(milk === undefined ? {} : { milk }),
+    });
   }
   const ids = new Set(lines.map((l) => l.itemId));
   if (ids.size !== lines.length) {
@@ -59,7 +66,26 @@ export function orderRoutes(db: DatabaseSync) {
       );
     }
 
+    const byId = new Map(menu.map((item) => [item.id, item]));
+    for (const line of parsed.lines) {
+      const item = byId.get(line.itemId)!;
+      if (item.takesMilk && line.milk === undefined) {
+        const error = invalid(`Menu item ${line.itemId} needs a milk choice.`);
+        return c.json<ApiErrorBody>(error.body, error.status);
+      }
+      if (!item.takesMilk && line.milk !== undefined) {
+        const error = invalid(`Menu item ${line.itemId} does not take milk.`);
+        return c.json<ApiErrorBody>(error.body, error.status);
+      }
+    }
+
     const priced = priceOrder(parsed.lines, menu);
+    const milkById = new Map(parsed.lines.map((line) => [line.itemId, line.milk ?? null]));
+    const savedLines: CreateOrderResponse['lines'] = priced.lines.map(({ itemId, quantity }) => ({
+      itemId,
+      quantity,
+      milk: milkById.get(itemId)!,
+    }));
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -69,13 +95,13 @@ export function orderRoutes(db: DatabaseSync) {
         .run(next, 'new', priced.totalCents, new Date().toISOString());
       const id = Number(lastInsertRowid);
       const insertLine = db.prepare(
-        'INSERT INTO order_lines (order_id, item_id, qty, unit_price_cents) VALUES (?, ?, ?, ?)',
+        'INSERT INTO order_lines (order_id, item_id, qty, unit_price_cents, milk) VALUES (?, ?, ?, ?, ?)',
       );
       for (const line of priced.lines) {
-        insertLine.run(id, line.itemId, line.quantity, line.unitPriceCents);
+        insertLine.run(id, line.itemId, line.quantity, line.unitPriceCents, milkById.get(line.itemId)!);
       }
       db.exec('COMMIT');
-      return c.json<CreateOrderResponse>({ id, number: next, totalCents: priced.totalCents }, 201);
+      return c.json<CreateOrderResponse>({ id, number: next, totalCents: priced.totalCents, lines: savedLines }, 201);
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;

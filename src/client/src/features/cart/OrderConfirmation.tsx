@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Cart, CreateOrderResponse } from '@zava-brew/shared';
+import { MILK_OPTIONS, type Cart, type CreateOrderResponse } from '@zava-brew/shared';
 import { CupMark } from '../../components/brand/CupMark';
 import { Button } from '../../components/ui/Button';
 import { Price } from '../../components/ui/Price';
@@ -7,7 +7,7 @@ import './OrderConfirmation.css';
 
 export interface OrderConfirmationProps {
   order: CreateOrderResponse;
-  /** What was ordered, for a short summary. */
+  /** Cart names for the saved lines; quantities and milk come from the server. */
   lines: Cart;
   onReset: () => void;
 }
@@ -25,11 +25,12 @@ export function OrderConfirmation({ order, lines, onReset }: OrderConfirmationPr
       <p className="confirmation__total">
         That&rsquo;s <Price cents={order.totalCents} /> all up. Grab a seat and we&rsquo;ll call your number when it&rsquo;s ready at the bar.
       </p>
-      {lines.length > 0 && (
+      {order.lines.length > 0 && (
         <ul className="confirmation__lines" aria-label="Your order">
-          {lines.map((line) => (
+          {order.lines.map((line) => (
             <li key={line.itemId}>
-              <span className="confirmation__qty">{line.quantity} ×</span> {line.name}
+              <span className="confirmation__qty">{line.quantity} ×</span> {lines.find((item) => item.itemId === line.itemId)!.name}
+              {line.milk !== null && <> — {MILK_OPTIONS.find((option) => option.value === line.milk)!.label} milk</>}
             </li>
           ))}
         </ul>

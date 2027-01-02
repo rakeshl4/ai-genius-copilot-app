@@ -1,4 +1,4 @@
-import type { MenuCategory, MenuItem } from './types.ts';
+import type { MenuCategory, MenuItem, Milk } from './types.ts';
 
 /** Response body of `GET /api/health`. */
 export interface HealthResponse {
@@ -13,6 +13,7 @@ export interface CreateOrderResponse {
   id: number;
   number: number;
   totalCents: number;
+  lines: { itemId: number; quantity: number; milk: Milk | null }[];
 }
 
 /** The error every API route returns on failure, e.g. `{ code: 'ITEM_NOT_FOUND', message: '…' }`. */
